@@ -3,6 +3,7 @@
 
 #include "Capture.h"
 #include "Config.h"
+#include "SKSEMenuFramework.h"
 
 #include <atomic>
 #include <map>
@@ -56,6 +57,8 @@ namespace GG::Core
 			if (!s.enabled || g_off || Capture::Waiting() || Capture::JustFinished()) return false;
 			auto* pc = RE::PlayerCharacter::GetSingleton();
 			if (!pc || !pc->Is3DLoaded()) return false;
+			// the SKSE Menu Framework window does not pause the game, but it is a menu: the pad belongs to it, untouched
+			if (auto* w = SKSEMenuFramework::GetMainWindow(); w && w->IsOpen) return false;
 			auto* ui = RE::UI::GetSingleton();
 			if (!ui || ui->GameIsPaused()) return false;
 			for (std::string_view m : { std::string_view(RE::Console::MENU_NAME), std::string_view(RE::DialogueMenu::MENU_NAME), std::string_view(RE::LoadingMenu::MENU_NAME), std::string_view("OstimSceneMenu") }) {
