@@ -160,7 +160,8 @@ namespace GG::Menu
 			changed |= G::Checkbox("Vanilla actions use a spare button code", &s.spareCode);
 			Tip("On = the actions Goat's Gamepad sends to the game carry no real button, so mods that watch buttons (TDM, Dodge) only react to the real press or to a 'Mods that use' rule. Turn off only if a vanilla action stops working.");
 			G::Spacing();
-			G::TextWrapped("Panic: hold Start + Back together for 3 seconds to switch Goat's Gamepad off (and on again).");
+			changed |= G::Checkbox("Safety switch (hold Start + Back)", &s.safetySwitch);
+			Tip("On = holding Start + Back together for 3 seconds switches Goat's Gamepad off, and again switches it back on. Untick to remove the switch.");
 			G::Spacing();
 			G::SeparatorText("Debug");
 			changed |= G::Checkbox("Log every action", &s.verbose);

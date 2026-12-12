@@ -61,7 +61,7 @@ namespace GG
 	void SaveConfig()
 	{
 		toml::table t;
-		t.insert("General", toml::table{ { "Enabled", g_s.enabled }, { "Modifier", g_s.modifier ? ButtonName(g_s.modifier) : std::string{} }, { "HoldMs", g_s.holdMs },
+		t.insert("General", toml::table{ { "Enabled", g_s.enabled }, { "SafetySwitch", g_s.safetySwitch }, { "Modifier", g_s.modifier ? ButtonName(g_s.modifier) : std::string{} }, { "HoldMs", g_s.holdMs },
 			{ "DoubleTapMs", g_s.doubleMs }, { "PassUnmapped", g_s.passUnmapped }, { "EarlyHook", g_s.earlyHook }, { "SpareCode", g_s.spareCode }, { "SprintIsHold", g_s.sprintHold }, { "Verbose", g_s.verbose } });
 		toml::array arr;
 		for (auto& b : g_s.bindings) {
@@ -93,6 +93,7 @@ namespace GG
 			bool old = true;
 			if (auto* g = t["General"].as_table()) {
 				g_s.enabled = (*g)["Enabled"].value_or(true);
+				g_s.safetySwitch = (*g)["SafetySwitch"].value_or(true);
 				old = !g->contains("Modifier");
 				g_s.modifier = ButtonFromName((*g)["Modifier"].value_or(std::string("LB")));
 				g_s.holdMs = (*g)["HoldMs"].value_or(350);

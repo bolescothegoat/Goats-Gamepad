@@ -16,6 +16,7 @@ namespace GG
 	struct Settings
 	{
 		bool enabled{ true };
+		bool safetySwitch{ true };  // hold Start + Back 3 s to switch the mod off / on
 		std::uint32_t modifier{ 0x0100 };  // the one button that turns into a modifier when held (0 = none)
 		int  holdMs{ 350 };
 		int  doubleMs{ 280 };

@@ -49,7 +49,12 @@ namespace GG::Core
 		std::map<std::uint32_t, PendingTap>          g_pendingTap;
 		struct Pulse { Clock::time_point due; std::string name; std::uint32_t code; };
 		std::vector<Pulse>                           g_pulses;
-		std::map<std::uint32_t, Clock::time_point>   g_panic;
+		// safety switch: Start / Back count only while the game keeps reporting them as held, so a release that never
+		// arrives (a menu opening or closing) cannot leave a button "held" for good
+		struct PanicKey { Clock::time_point since, seen; };
+		std::map<std::uint32_t, PanicKey>            g_panic;
+		bool                                         g_panicFired = false;  // one switch per hold: let go before it can flip again
+		constexpr auto                               kPanicStale = std::chrono::milliseconds(500);
 
 		bool Ready()
 		{
@@ -163,8 +168,27 @@ namespace GG::Core
 			}
 
 			if (id == 0x10 || id == 0x20) {  // panic: Start + Back for 3 s
-				if (down) g_panic[id] = Clock::now();
-				else if (up) g_panic.erase(id);
+				if (b->IsPressed()) {
+					const auto now = Clock::now();
+					auto [k, fresh] = g_panic.try_emplace(id, PanicKey{ now, now });
+					if (!fresh && (down || now - k->second.seen > kPanicStale)) k->second.since = now;
+					k->second.seen = now;
+				} else {
+					g_panic.erase(id);
+				}
+			}
+
+			// a brand new press while the old one is still on record: its release never arrived, so forget the old one
+			if (down) {
+				if (auto it = g_press.find(id); it != g_press.end()) {
+					if (it->second.promoted) {
+						g_modHeld = false;
+						Send("", id, false, 0.1F);
+					} else if (it->second.heldSent) {
+						Send(it->second.sentName, it->second.sentCode, false, 0.1F);
+					}
+					g_press.erase(it);
+				}
 			}
 
 			if (auto it = g_press.find(id); it != g_press.end()) {
@@ -410,12 +434,18 @@ namespace GG::Core
 					if (Ready()) StartHeld(p, p.hold);
 				}
 			}
-			if (g_panic.size() == 2) {
+			std::erase_if(g_panic, [&](const auto& k) { return now - k.second.seen > kPanicStale; });
+			if (!S().safetySwitch) {
+				g_off = false;  // switched off in the menu: never leave the mod stuck off
+			} else if (g_panic.size() < 2) {
+				g_panicFired = false;
+			} else if (!g_panicFired) {
 				bool all = true;
-				for (auto& [id, t] : g_panic) if (std::chrono::duration<float>(now - t).count() < 3.0F) all = false;
+				for (auto& [id, k] : g_panic) if (std::chrono::duration<float>(now - k.since).count() < 3.0F) all = false;
 				if (all) {
 					g_off = !g_off;
-					g_panic.clear(); g_press.clear(); g_modHeld = false; g_pendingTap.clear();
+					g_panicFired = true;
+					g_press.clear(); g_modHeld = false; g_pendingTap.clear();
 					logger::info("PANIC (Start + Back, 3 s): Goat's Gamepad is now {}", g_off ? "OFF" : "ON");
 					RE::SendHUDMessage::ShowHUDMessage(g_off ? "Goat's Gamepad: OFF" : "Goat's Gamepad: ON");
 				}
